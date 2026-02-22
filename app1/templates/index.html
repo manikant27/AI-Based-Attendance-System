@@ -1,0 +1,157 @@
+{% load static %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Face Attendance</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+<div class="container mt-5">
+
+    <div class="text-center mb-4">
+        <h2 class="fw-bold text-primary">Face Recognition Attendance System</h2>
+        <p class="text-muted">AI Powered Smart Attendance</p>
+    </div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-tabs nav-fill" id="myTab">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#register">Register Student</button>
+        </li>
+        <li class="nav-item">
+            <a href="{% url 'mark_face' %}" class="nav-link">Mark By Face</a>
+        </li>
+        <li class="nav-item">
+        <a href="{% url 'manual_attendance' %}" class="nav-link">Attendance</a>
+        </li>
+    </ul>
+
+    <div class="tab-content mt-4">
+
+        <!-- REGISTER TAB -->
+        <div class="tab-pane fade show active" id="register">
+
+            <div class="card shadow-lg p-4">
+                <form method="POST" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" name="email" class="form-control" required>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Name</label>
+                            <input type="text" name="name" class="form-control" required>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Roll</label>
+                            <input type="text" name="roll" class="form-control" required>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Section</label>
+                            <select name="section" class="form-select">
+                                {% for sec in sections %}
+                                    <option value="{{sec}}">{{sec}}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Camera Section -->
+                    <div class="text-center mt-4">
+                        <h5 class="text-secondary">Live Camera</h5>
+                        <video id="video" width="450" height="320" autoplay class="border rounded shadow"></video>
+                        <canvas id="canvas" width="450" height="320" style="display:none;"></canvas>
+                    </div>
+
+                    <div class="text-center mt-3">
+                        <button type="button" class="btn btn-success me-2" onclick="startCapture()">Start Capture</button>
+                        <button type="button" class="btn btn-danger" onclick="stopCapture()">Stop Capture</button>
+                    </div>
+
+                    <h6 class="text-center mt-3 text-primary">
+                        Captured: <span id="counter">0</span> / 50
+                    </h6>
+
+                    <div class="text-center mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg me-2">Submit</button>
+                        <button type="button" class="btn btn-warning btn-lg" onclick="trainModel()">Train Model</button>
+                    </div>
+
+                </form>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+<script>
+let video = document.getElementById("video");
+let canvas = document.getElementById("canvas");
+let context = canvas.getContext("2d");
+let counter = 0;
+let interval;
+
+// Open camera
+navigator.mediaDevices.getUserMedia({ video: true })
+.then(stream => {
+    video.srcObject = stream;
+});
+
+// Start capture
+function startCapture() {
+    counter = 0;
+    document.getElementById("counter").innerText = counter;
+
+    interval = setInterval(() => {
+
+        if(counter >= 50){
+            clearInterval(interval);
+            return;
+        }
+
+        context.drawImage(video, 0, 0, 450, 320);
+        let image = canvas.toDataURL("image/png");
+
+        fetch("/save_image/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": "{{ csrf_token }}"
+            },
+            body: JSON.stringify({image: image})
+        });
+
+        counter++;
+        document.getElementById("counter").innerText = counter;
+
+    }, 200); // 50 images in 10 seconds
+}
+
+// Stop capture
+function stopCapture(){
+    clearInterval(interval);
+}
+
+// Train model
+function trainModel(){
+    fetch("/train_model/")
+    .then(response => response.json())
+    .then(data => {
+        alert(data.message);
+    });
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
